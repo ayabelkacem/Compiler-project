@@ -1,0 +1,406 @@
+% Compilers Report — Project "Basic Compiler" (Spring 2026)
+% LaTeX report template (compilable) — aligned with milestones: Lexer, Parser/AST, Semantic
+
+\documentclass[12pt,a4paper]{report}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[english]{babel}
+\usepackage{lmodern}
+\usepackage{geometry}
+\geometry{margin=2.5cm}
+
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{amsmath}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  urlcolor=blue,
+  citecolor=blue
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{Compilers — Spring 2026}
+\rhead{Project Report}
+\cfoot{\thepage}
+
+% ---------- Listings (code) ----------
+\definecolor{codebg}{RGB}{248,248,248}
+\definecolor{codekw}{RGB}{0,92,160}
+\definecolor{codecom}{RGB}{0,120,0}
+\definecolor{codestr}{RGB}{160,0,0}
+
+\lstdefinestyle{py}{
+  language=Python,
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{codekw}\bfseries,
+  commentstyle=\color{codecom},
+  stringstyle=\color{codestr},
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{black!15},
+  columns=fullflexible,
+  showstringspaces=false,
+  tabsize=2,
+  breaklines=true,
+  numbers=left,
+  numberstyle=\tiny\color{black!60},
+  xleftmargin=2em,
+  framexleftmargin=1.5em
+}
+
+\lstdefinestyle{text}{
+  basicstyle=\ttfamily\small,
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{black!15},
+  columns=fullflexible,
+  showstringspaces=false,
+  breaklines=true
+}
+
+% ---------- Meta ----------
+\newcommand{\cours}{Compilers}
+\newcommand{\session}{Spring 2026}
+\newcommand{\titreProjet}{Basic Compiler for a Custom Programming Language}
+\newcommand{\universite}{\textit{(University / Department name)}}
+\newcommand{\enseignant}{\textit{(Instructor name)}}
+\newcommand{\equipe}{\textit{(Team: names + student IDs)}}
+
+\begin{document}
+
+% ---------- Cover Page ----------
+\begin{titlepage}
+\centering
+\vspace*{1.5cm}
+
+{\Large \cours \\ \session \par}
+\vspace{1.2cm}
+
+{\huge\bfseries \titreProjet \par}
+\vspace{1.2cm}
+
+{\Large Technical Report \par}
+\vspace{1.0cm}
+
+\begin{tabular}{>{\bfseries}p{4cm}p{9cm}}
+Instructor / Professor & \enseignant \\
+Team & \equipe \\
+University & \universite \\
+Date & \today \\
+\end{tabular}
+
+\vfill
+\end{titlepage}
+
+\pagenumbering{roman}
+
+% ---------- Abstract ----------
+\chapter*{Abstract}
+This report presents the implementation of a Python-based compiler \emph{front-end} for a small custom language.
+The project follows the standard compilation pipeline: \textbf{lexical analysis} (scanner), \textbf{syntactic analysis} (parser + AST), and \textbf{semantic analysis} (symbol table, type and scope checking).
+
+The language supports: variable declarations (\texttt{int}, \texttt{string}), assignments, arithmetic and string-concatenation expressions, \texttt{if/then/else} conditionals, and (optional but consistent with the project overview) a \texttt{while/do} loop.
+
+\vspace{0.5cm}
+\noindent\textbf{Keywords:} Lexer, tokens, AST, recursive-descent parser, symbol table, typing.
+
+\tableofcontents
+
+\clearpage
+\pagenumbering{arabic}
+
+% ---------- Introduction ----------
+\chapter{Introduction}
+\section{Context and objectives}
+The goal of this project is to build a basic compiler for a custom programming language.
+The Spring 2026 specification defines three milestones:
+\begin{itemize}
+  \item \textbf{Milestone 1 — Lexical analysis}: convert the source text into a token stream.
+  \item \textbf{Milestone 2 — Syntactic analysis}: validate the grammar and produce an AST.
+  \item \textbf{Milestone 3 — Semantic analysis}: validate types, declarations, and scope using a symbol table.
+\end{itemize}
+
+\section{Repository organization}
+The project is organized as follows:
+\begin{itemize}
+  \item \texttt{lexer.py}: scanner (tokenizer)
+  \item \texttt{parser.py}: recursive-descent parser + AST
+  \item \texttt{semantic.py}: semantic analysis (types, scope, declarations)
+  \item \texttt{main.py}: runs the pipeline (tokens → AST → checks)
+  \item \texttt{tests/test\_compiler.py}: unit tests (valid and invalid programs)
+  \item \texttt{README.md}: run instructions + EBNF grammar
+\end{itemize}
+
+% ---------- Mini-language specification ----------
+\chapter{Mini-language specification}
+\section{Supported features}
+Based on the project description:
+\begin{enumerate}
+  \item \textbf{Declarations}: \texttt{int x;} and \texttt{string name;}.
+  \item \textbf{Assignments}: \texttt{x = 5;} and \texttt{name = "Alice";}.
+  \item \textbf{Expressions}: integer arithmetic and string concatenation using \texttt{+}.
+  \item \textbf{Conditional}: \texttt{if <expr> then <block/stmt> else <block/stmt>}.
+  \item \textbf{Loop} (mentioned in the overview): \texttt{while <expr> do <block/stmt>}.
+\end{enumerate}
+
+\section{Tokens (Milestone 1)}
+The required tokens include: keywords, identifiers, operators, separators, and literals.
+Table \ref{tab:tokens} summarizes the main categories.
+
+\begin{table}[h]
+\centering
+\caption{Token categories}
+\label{tab:tokens}
+\begin{tabular}{p{4.5cm}p{9cm}}
+\toprule
+\textbf{Category} & \textbf{Examples} \\
+\midrule
+Keywords & \texttt{if}, \texttt{then}, \texttt{else}, \texttt{int}, \texttt{string}, \texttt{while}, \texttt{do} \\
+Identifiers & \texttt{x}, \texttt{y}, \texttt{name} \\
+Integer literals & \texttt{0}, \texttt{5}, \texttt{10} \\
+String literals & \texttt{"hello"}, \texttt{" world"} \\
+Operators & \texttt{+}, \texttt{-}, \texttt{*}, \texttt{/}, \texttt{=}, \texttt{>}, \texttt{<}, \texttt{>=}, \texttt{<=}, \texttt{==}, \texttt{!=} \\
+Punctuation & \texttt{(}, \texttt{)}, \texttt{\{}, \texttt{\}}, \texttt{;} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Grammar (Milestone 2)}
+The formal grammar (EBNF) is provided in \texttt{README.md}. For this report, we summarize it as follows:
+
+\begin{lstlisting}[style=text,caption={EBNF grammar (summary)}]
+program     ::= stmt* EOF
+
+stmt        ::= decl | assign | if_stmt | while_stmt | block
+
+decl        ::= type ID ";"
+type        ::= "int" | "string"
+
+assign      ::= ID "=" expr ";"
+
+if_stmt     ::= "if" expr "then" branch ("else" branch)?
+branch      ::= block | stmt
+
+while_stmt  ::= "while" expr "do" branch
+
+block       ::= "{" stmt* "}"
+
+expr        ::= equality
+...
+
+author note: the handout uses "=" for equality in if conditions (if a = b then ...)
+
+the implementation supports: "=" , "==" , "!="
+\end{lstlisting}
+
+% ---------- Design and implementation ----------
+\chapter{Design and implementation}
+\section{Milestone 1 — Lexical analysis (Lexer)}
+\subsection{Approach}
+The scanner reads the source code and produces a sequence of tokens.
+The implementation uses regular expressions (\texttt{re} module) and handles:
+\begin{itemize}
+  \item whitespace and newlines (ignored),
+  \item comments (\texttt{// ...} and \texttt{/* ... */}),
+  \item multi-character operators (\texttt{>=}, \texttt{<=}, \texttt{==}, \texttt{!=}),
+  \item line/column positions for precise error messages.
+\end{itemize}
+
+\subsection{Line-by-line scanning}
+The specification mentions reading input line by line.
+The project provides \texttt{tokenize\_lines(lines)} and \texttt{tokenize\_file(path)}, which accept an iterable of lines and produce the same token stream.
+
+\subsection{Tokenization examples}
+The examples provided by the instructor are reproduced by unit tests.
+
+\section{Milestone 2 — Syntactic analysis (Parser + AST)}
+\subsection{Choice: recursive-descent parser}
+The parser is a \textbf{recursive-descent parser}. It consumes the token list and builds an AST.
+Operator precedence is handled via multiple functions: \texttt{parse\_equality}, \texttt{parse\_comparison}, \texttt{parse\_term}, \texttt{parse\_factor}, \texttt{parse\_unary}, \texttt{parse\_primary}.
+
+\subsection{AST (Abstract Syntax Tree)}
+The AST is defined using \texttt{dataclasses} (immutable nodes) to represent:
+\begin{itemize}
+  \item Program (list of statements)
+  \item Declaration, assignment, block
+  \item If/then/else
+  \item While/do
+  \item Expressions (literals, variables, unary and binary operations)
+\end{itemize}
+
+\subsection{Syntax error handling}
+If the input does not match the grammar, the parser raises a \texttt{ParseError} exception with the current token position.
+
+\section{Milestone 3 — Semantic analysis}
+\subsection{Symbol table and scope}
+Semantic analysis maintains a stack of scopes (dictionaries).
+\begin{itemize}
+  \item A declaration adds a symbol (name + type) to the current scope.
+  \item A block \texttt{\{ ... \}} creates a new scope (push/pop).
+  \item Identifier usage checks that the symbol was declared.
+\end{itemize}
+
+\subsection{Typing rules}
+The main rules implemented are:
+\begin{itemize}
+  \item Assignment: the expression type must match the variable type.
+  \item \texttt{+} supports \texttt{int+int} and \texttt{string+string}.
+  \item \texttt{-}, \texttt{*}, \texttt{/} require integers.
+  \item Comparisons (\texttt{> < >= <=}): integers → bool.
+  \item Equality (\texttt{=}, \texttt{==}, \texttt{!=}): same operand types → bool.
+  \item \texttt{if} / \texttt{while} condition: must be bool.
+\end{itemize}
+
+\subsection{Error messages}
+Semantic errors (\texttt{SemanticError}) include the line and column of the relevant token, which makes debugging easier.
+
+% ---------- Running and testing ----------
+\chapter{Running and testing}
+\section{Running the compiler}
+The \texttt{main.py} script runs the full pipeline: tokenization → parsing → semantic analysis.
+In debug mode, it prints the token list and a readable AST.
+
+\section{Tests (required)}
+The specification requires test cases, including semantic errors.
+\begin{itemize}
+  \item Tokenization tests (spec examples)
+  \item Parsing tests (AST structure)
+  \item Semantic tests: undeclared variable, type mismatch, non-bool condition, etc.
+\end{itemize}
+
+\section{Python compatibility note}
+Python ships with a standard library module named \texttt{parser}. To avoid a naming conflict with \texttt{parser.py}, the project includes a small bootstrap (\texttt{bootstrap.py}) that forces importing the local file.
+
+% ---------- Limitations and possible improvements ----------
+\chapter{Limitations and possible improvements}
+\section{Limitations}
+\begin{itemize}
+  \item The compiler stops at the first error (no error recovery).
+  \item This is a front-end: no code generation and no execution.
+  \item The language is intentionally minimal.
+\end{itemize}
+
+\section{Improvements}
+\begin{itemize}
+  \item Add boolean literals (\texttt{true/false}) and logical operators.
+  \item Add functions/procedures and parameters.
+  \item Generate intermediate code (three-address code) or implement a small interpreter.
+\end{itemize}
+
+% ---------- Conclusion ----------
+\chapter{Conclusion}
+This project successfully implements the three required milestones: Lexer, Parser/AST, and semantic analysis.
+The compiler is testable and provides useful error messages.
+The language grammar and test suite help ensure compliance with the specification.
+
+% ---------- Appendices ----------
+\appendix
+\chapter{Programs and test inputs}
+
+\section{Valid programs}
+The following valid programs are the same files used during terminal demonstrations.
+
+\subsection*{program.txt}
+\begin{lstlisting}[style=text,caption={Valid program (program.txt)}]
+int x;
+string msg;
+
+x = 5 + 2 * 3;
+msg = "x is big";
+
+if x > 10 then {
+  string suffix;
+  suffix = "!";
+  msg = msg + suffix;
+} else {
+  x = x + 1;
+}
+\end{lstlisting}
+
+\subsection*{program\_handout\_if\_equals.txt}
+\begin{lstlisting}[style=text,caption={Handout-style valid program using "if a = b then ..." (program\_handout\_if\_equals.txt)}]
+// Matches the handout style: '=' used for equality in condition, no braces.
+
+int a;
+int b;
+a = 1;
+b = 1;
+
+if a = b then
+  a = a + 1;
+else
+  b = b - 1;
+\end{lstlisting}
+
+\subsection*{small\_test\_program.txt}
+\begin{lstlisting}[style=text,caption={Additional valid program (small\_test\_program.txt)}]
+// Small valid test program (declarations, assignment, if, while)
+
+int x;
+string msg;
+
+x = 0;
+msg = "count=";
+
+while x < 3 do {
+  x = x + 1;
+}
+
+if x = 3 then
+  msg = msg + "done";
+else
+  msg = msg + "error";
+\end{lstlisting}
+
+\section{Invalid programs (semantic errors)}
+These programs are syntactically correct but must fail semantic analysis.
+
+\subsection*{bad\_undeclared.txt}
+\begin{lstlisting}[style=text,caption={Semantic error: undeclared variable (bad\_undeclared.txt)}]
+// ERROR: x is used before declaration
+
+x = 5;
+\end{lstlisting}
+
+\subsection*{bad\_if\_condition.txt}
+\begin{lstlisting}[style=text,caption={Semantic error: if-condition must be bool (bad\_if\_condition.txt)}]
+// ERROR: if condition must be bool; here it's an int
+
+int x;
+x = 1;
+if x then { x = 2; }
+\end{lstlisting}
+
+\subsection*{bad\_loop\_condition.txt}
+\begin{lstlisting}[style=text,caption={Semantic error: while-condition must be bool (bad\_loop\_condition.txt)}]
+// ERROR: while condition must be bool (here it's an int)
+
+int x;
+x = 3;
+
+while x do {
+  x = x - 1;
+}
+\end{lstlisting}
+
+\section{Invalid programs (syntax errors)}
+These programs must fail during parsing.
+
+\subsection*{bad\_syntax.txt}
+\begin{lstlisting}[style=text,caption={Syntax error example (bad\_syntax.txt)}]
+// ERROR: syntax error (missing semicolon after declaration)
+
+int x
+x = 1;
+\end{lstlisting}
+
+\end{document}

@@ -1,0 +1,16 @@
+// Small valid test program (declarations, assignment, if, while)
+
+int x;
+string msg;
+
+x = 0;
+msg = "count=";
+
+while x < 3 do {
+  x = x + 1;
+}
+
+if x = 3 then
+  msg = msg + "done";
+else
+  msg = msg + "error";

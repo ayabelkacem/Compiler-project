@@ -1,0 +1,5 @@
+// ERROR: if condition must be bool; here it's an int
+
+int x;
+x = 1;
+if x then { x = 2; }

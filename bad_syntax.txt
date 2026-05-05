@@ -1,0 +1,4 @@
+// ERROR: syntax error (missing semicolon after declaration)
+
+int x
+x = 1;
